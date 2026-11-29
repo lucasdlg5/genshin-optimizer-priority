@@ -18,9 +18,9 @@ import type { UIData } from '@genshin-optimizer/gi/uidata'
 type ConditionalValues = TeamCharacter['conditional']
 
 const SKIP_CONDITIONAL_SUBKEYS = new Set([
-  // Gilded Dreams manual member count overrides (leave auto team tally intact)
-  'overrideSameNum',
-  'overrideOtherNum',
+  // Gilded Dreams manual member count overrides (leave auto team tally from Team Settings intact)
+  'overrideSame',
+  'overrideOther',
 ])
 
 function pickMaxStateKey(
@@ -92,7 +92,12 @@ export function buildMaxArtifactConditionals(
         if ('path' in doc) {
           // Exclusive / Simple conditional
           const subKey = doc.path[doc.path.length - 1]
-          if (SKIP_CONDITIONAL_SUBKEYS.has(subKey)) continue
+          if (SKIP_CONDITIONAL_SUBKEYS.has(subKey)) {
+            if (nextConditional[setKey] && subKey in nextConditional[setKey]) {
+              delete nextConditional[setKey][subKey]
+            }
+            continue
+          }
 
           const statesObj = evalIfFunc(doc.states, fakeData)
           const stateKeys = Object.keys(statesObj)

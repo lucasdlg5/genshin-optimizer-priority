@@ -18,7 +18,11 @@ describe('buildMaxArtifactConditionals', () => {
       undefined
     )
 
-    const result = buildMaxArtifactConditionals({}, 'KamisatoAyaka', fakeData)
+    const result = buildMaxArtifactConditionals(
+      { GildedDreams: { overrideSame: '3', overrideOther: '0' } },
+      'KamisatoAyaka',
+      fakeData
+    )
 
     // Crimson Witch of Flames max stack = '3'
     expect(result.CrimsonWitchOfFlames?.stack).toBe('3')
@@ -31,10 +35,10 @@ describe('buildMaxArtifactConditionals', () => {
     expect(Object.values(result.BlizzardStrayer ?? {})).toContain('frozen')
     // Archaic Petra matches Cryo character element
     expect(result.ArchaicPetra?.element).toBe('cryo')
-    // Gilded Dreams activates passive='on' without setting overrideSameNum / overrideOtherNum
+    // Gilded Dreams activates passive='on' and clears overrideSame / overrideOther so Team Settings auto-tally is used
     expect(result.GildedDreams?.passive).toBe('on')
-    expect(result.GildedDreams?.overrideSameNum).toBeUndefined()
-    expect(result.GildedDreams?.overrideOtherNum).toBeUndefined()
+    expect(result.GildedDreams?.overrideSame).toBeUndefined()
+    expect(result.GildedDreams?.overrideOther).toBeUndefined()
     // Viridescent Venerer multiple states all enabled
     expect(result.ViridescentVenerer?.swirlcryo).toBe('cryo')
     expect(result.ViridescentVenerer?.swirlpyro).toBe('pyro')
