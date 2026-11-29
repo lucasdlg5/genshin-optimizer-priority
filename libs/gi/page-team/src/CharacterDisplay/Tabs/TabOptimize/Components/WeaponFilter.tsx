@@ -402,8 +402,8 @@ function WeaponFilterModalContent({
         })
         return
       }
-      // When duplicates are hidden: excluding excludes all copies of this WeaponKey;
-      // including enables only this single representative copy while keeping duplicates excluded.
+      // When duplicates are hidden: toggling a weapon includes or excludes ALL copies
+      // of this WeaponKey simultaneously.
       const isCurrentlyExcluded = weaponExclusion.includes(weapon.id)
       const sameKeyIds = candidatePoolWeapons
         .filter((w) => w.key === weapon.key)
@@ -411,10 +411,8 @@ function WeaponFilterModalContent({
       const sameKeySet = new Set(sameKeyIds)
 
       if (isCurrentlyExcluded) {
-        const otherDuplicateIds = sameKeyIds.filter((id) => id !== weapon.id)
-        const cleaned = weaponExclusion.filter((id) => !sameKeySet.has(id))
         database.optConfigs.set(optConfigId, {
-          weaponExclusion: [...cleaned, ...otherDuplicateIds],
+          weaponExclusion: weaponExclusion.filter((id) => !sameKeySet.has(id)),
         })
       } else {
         const merged = Array.from(new Set([...weaponExclusion, ...sameKeyIds]))
@@ -433,31 +431,11 @@ function WeaponFilterModalContent({
   )
 
   const includeAllWeapons = useCallback(() => {
-    if (!hideDuplicateWeapons) {
-      const poolIds = new Set(candidatePoolWeapons.map((w) => w.id))
-      database.optConfigs.set(optConfigId, {
-        weaponExclusion: weaponExclusion.filter((id) => !poolIds.has(id)),
-      })
-      return
-    }
-    // When duplicates are hidden, include only the visible unique representative copies
-    const allPoolIds = new Set(candidatePoolWeapons.map((w) => w.id))
-    const visibleIds = new Set(displayedPoolWeapons.map((w) => w.id))
-    const duplicateIds = candidatePoolWeapons
-      .filter((w) => !visibleIds.has(w.id))
-      .map((w) => w.id)
-    const preserved = weaponExclusion.filter((id) => !allPoolIds.has(id))
+    const poolIds = new Set(candidatePoolWeapons.map((w) => w.id))
     database.optConfigs.set(optConfigId, {
-      weaponExclusion: [...preserved, ...duplicateIds],
+      weaponExclusion: weaponExclusion.filter((id) => !poolIds.has(id)),
     })
-  }, [
-    hideDuplicateWeapons,
-    candidatePoolWeapons,
-    displayedPoolWeapons,
-    database,
-    optConfigId,
-    weaponExclusion,
-  ])
+  }, [candidatePoolWeapons, database, optConfigId, weaponExclusion])
 
   const excludeAllWeapons = useCallback(() => {
     const merged = Array.from(
