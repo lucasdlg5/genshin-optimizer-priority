@@ -35,7 +35,7 @@ import {
 } from '@genshin-optimizer/gi/db-ui'
 import { Translate } from '@genshin-optimizer/gi/i18n'
 import { getArtSheet } from '@genshin-optimizer/gi/sheets'
-import { getArtSetStat } from '@genshin-optimizer/gi/stats'
+import { getArtSetStat, getCharEle } from '@genshin-optimizer/gi/stats'
 import { SlotIcon } from '@genshin-optimizer/gi/svgicons'
 import type { dataContextObj } from '@genshin-optimizer/gi/ui'
 import {
@@ -70,7 +70,10 @@ import {
 import { Suspense, useCallback, useContext, useMemo, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { applyKqmArtifacts, getKqmArtifactPreset } from '../kqmArtifacts'
-import { buildMaxArtifactConditionals } from './maxArtifactCondsUtil'
+import {
+  buildAutoArtifactSetConditionals,
+  buildMaxArtifactConditionals,
+} from './maxArtifactCondsUtil'
 
 export default function ArtifactSetConfig({
   disabled,
@@ -647,8 +650,11 @@ function ArtifactSetCard({
   slotCount: Record<ArtifactSlotKey, number>
 }) {
   const { t } = useTranslation('sheet')
+  const database = useDatabase()
   const {
-    teamChar: { optConfigId },
+    teamId,
+    teamCharId,
+    teamChar: { key: charKey, conditional, optConfigId },
   } = useContext(TeamCharacterContext)
   const { artSetExclusion } = useOptConfig(optConfigId)!
   const setExclusionSet = useMemo(
@@ -656,6 +662,31 @@ function ArtifactSetCard({
     () => artSetExclusion?.[setKey as ArtSetExclusionKey] ?? [],
     [artSetExclusion, setKey]
   )
+  const onEnable4Set = useCallback(() => {
+    const team = database.teams.get(teamId)
+    const teamMemberElements = (team?.loadoutData ?? [])
+      .map((ld) =>
+        ld ? database.teamChars.get(ld.teamCharId)?.key : undefined
+      )
+      .filter((k): k is NonNullable<typeof k> => Boolean(k))
+      .map((k) => getCharEle(k))
+    const nextConditional = buildAutoArtifactSetConditionals(
+      conditional,
+      setKey,
+      charKey,
+      fakeDataContextObj.data,
+      teamMemberElements
+    )
+    database.teamChars.set(teamCharId, { conditional: nextConditional })
+  }, [
+    database,
+    teamId,
+    conditional,
+    setKey,
+    charKey,
+    fakeDataContextObj.data,
+    teamCharId,
+  ])
   const slots = getNumSlots(slotCount)
   const sheet = getArtSheet(setKey)
   const artStat = getArtSetStat(setKey)
@@ -798,6 +829,7 @@ function ArtifactSetCard({
           <SetInclusionButton
             setKey={setKey as ArtSetExclusionKey}
             buttonGroupSx={{ '.MuiButton-root': { borderRadius: 0 } }}
+            onEnable4Set={onEnable4Set}
           />
         )}
 

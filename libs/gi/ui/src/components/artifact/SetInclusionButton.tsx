@@ -16,9 +16,11 @@ import { useTranslation } from 'react-i18next'
 export function SetInclusionButton({
   setKey,
   buttonGroupSx,
+  onEnable4Set,
 }: {
   setKey: ArtSetExclusionKey
   buttonGroupSx?: SxProps<Theme>
+  onEnable4Set?: () => void
 }) {
   const { t } = useTranslation('sheet')
   const {
@@ -46,11 +48,13 @@ export function SetInclusionButton({
       </Button>
       <Button
         startIcon={exclude4 ? <CheckBoxOutlineBlank /> : <CheckBox />}
-        onClick={() =>
+        onClick={() => {
+          const enabling4 = exclude4
           database.optConfigs.set(optConfigId, {
             artSetExclusion: handleArtSetExclusion(artSetExclusion, setKey, 4),
           })
-        }
+          if (enabling4) onEnable4Set?.()
+        }}
         color={exclude4 ? 'secondary' : 'success'}
         endIcon={exclude4 ? <BlockIcon /> : <ShowChartIcon />}
       >
