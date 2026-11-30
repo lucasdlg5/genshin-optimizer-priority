@@ -103,6 +103,7 @@ import {
   Memory as MemoryIcon,
   PlayArrow,
   TheaterComedy,
+  Timer,
 } from '@mui/icons-material'
 import {
   Alert,
@@ -1187,6 +1188,11 @@ export function PageBulkBuild() {
     })
   }, [computeReadyCount, database, isRunning])
 
+  const [runStartedAt, setRunStartedAt] = useState<number | null>(null)
+  const [lastRunDurationMs, setLastRunDurationMs] = useState<number | null>(
+    null
+  )
+
   const runBulkBuild = useCallback(async () => {
     const snapshotQueue = [...queueRef.current]
     const activeQueue = snapshotQueue.filter((q) => q.enabled)
@@ -1203,6 +1209,9 @@ export function PageBulkBuild() {
       terminateSolverWorkers(sharedWorkers)
     }
 
+    const startedAt = Date.now()
+    setRunStartedAt(startedAt)
+    setLastRunDurationMs(null)
     setResultsByQueueId({})
     setPage(1)
     setIsRunning(true)
@@ -1297,6 +1306,8 @@ export function PageBulkBuild() {
       terminateSolverWorkers(sharedWorkers)
       activeSolver = undefined
       cancelRef.current = () => {}
+      setLastRunDurationMs(Date.now() - startedAt)
+      setRunStartedAt(null)
       progressStore.set({
         running: false,
         currentQueueId: undefined,
@@ -1703,7 +1714,20 @@ export function PageBulkBuild() {
                 {t('bulkBuild.clearQueueBtn', 'Limpar Fila')}
               </Button>
 
-              <Box sx={{ ml: 'auto', display: 'flex', gap: 1 }}>
+              <Box
+                sx={{
+                  ml: 'auto',
+                  display: 'flex',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: 1,
+                }}
+              >
+                <BulkElapsedTimer
+                  isRunning={isRunning}
+                  startedAt={runStartedAt}
+                  lastDurationMs={lastRunDurationMs}
+                />
                 <BootstrapTooltip
                   placement="top"
                   title={
@@ -1823,6 +1847,73 @@ export function PageBulkBuild() {
     </Box>
   )
 }
+
+function formatElapsedMs(ms: number): string {
+  const safeMs = Math.max(0, ms)
+  const totalTenths = Math.floor(safeMs / 100)
+  const tenths = totalTenths % 10
+  const totalSeconds = Math.floor(totalTenths / 10)
+  const seconds = totalSeconds % 60
+  const totalMinutes = Math.floor(totalSeconds / 60)
+  const minutes = totalMinutes % 60
+  const hours = Math.floor(totalMinutes / 60)
+  const pad2 = (n: number) => String(n).padStart(2, '0')
+  if (hours > 0) {
+    return `${pad2(hours)}:${pad2(minutes)}:${pad2(seconds)}`
+  }
+  return `${pad2(minutes)}:${pad2(seconds)}.${tenths}`
+}
+
+const BulkElapsedTimer = memo(function BulkElapsedTimer({
+  isRunning,
+  startedAt,
+  lastDurationMs,
+}: {
+  isRunning: boolean
+  startedAt: number | null
+  lastDurationMs: number | null
+}) {
+  const [now, setNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    if (!isRunning || startedAt === null) return
+    setNow(Date.now())
+    const id = window.setInterval(() => {
+      setNow(Date.now())
+    }, 200)
+    return () => window.clearInterval(id)
+  }, [isRunning, startedAt])
+
+  const elapsedMs =
+    isRunning && startedAt !== null
+      ? Math.max(0, now - startedAt)
+      : (lastDurationMs ?? 0)
+
+  const badgeColor = isRunning
+    ? 'info'
+    : lastDurationMs !== null
+      ? 'success'
+      : 'secondary'
+
+  return (
+    <SqBadge
+      color={badgeColor}
+      sx={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 0.5,
+        px: 1.25,
+        py: 0.7,
+        fontSize: '0.85rem',
+        fontWeight: 'bold',
+        fontVariantNumeric: 'tabular-nums',
+      }}
+    >
+      <Timer fontSize="small" />
+      {formatElapsedMs(elapsedMs)}
+    </SqBadge>
+  )
+})
 
 const BulkTopProgressBanner = memo(function BulkTopProgressBanner({
   progressStore,
