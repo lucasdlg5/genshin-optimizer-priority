@@ -19,6 +19,7 @@ import {
   range,
   valueString,
 } from '@genshin-optimizer/common/util'
+import { characterAsset } from '@genshin-optimizer/gi/assets'
 import type {
   ArtifactSlotKey,
   CharacterKey,
@@ -59,7 +60,7 @@ import {
   terminateSolverWorkers,
 } from '@genshin-optimizer/gi/solver'
 import { compactArtifacts } from '@genshin-optimizer/gi/solver-tc'
-import { getCharEle } from '@genshin-optimizer/gi/stats'
+import { getCharEle, getCharStat } from '@genshin-optimizer/gi/stats'
 import { ElementIcon } from '@genshin-optimizer/gi/svgicons'
 import {
   ArtifactCardNano,
@@ -1785,7 +1786,7 @@ export function PageBulkBuild() {
       ) : (
         <>
           {paginationBar}
-          <Stack spacing={1.5}>
+          <Stack spacing={4}>
             {visibleQueueSlice.map((item, localIdx) => {
               const globalIdx = pageStartIndex + localIdx
               const rank = globalIdx + 1
@@ -1978,9 +1979,11 @@ const BulkActiveRowProgress = memo(function BulkActiveRowProgress({
 const BulkResultPreviewSection = memo(function BulkResultPreviewSection({
   result,
   onEquip,
+  gender = 'F',
 }: {
   result?: BulkBuildResultItem
   onEquip?: () => void
+  gender?: GenderType
 }) {
   const { t } = useTranslation('page_character_optimize')
   if (!result) return null
@@ -1999,8 +2002,23 @@ const BulkResultPreviewSection = memo(function BulkResultPreviewSection({
               mb: 1,
             }}
           >
+            <Box
+              component="img"
+              src={characterAsset(result.characterKey, 'icon', gender)}
+              sx={{
+                width: 28,
+                height: 28,
+                borderRadius: '50%',
+                objectFit: 'cover',
+              }}
+            />
             <SqBadge color="success">
-              #{result.rank} {t('bulkBuild.resultReady', 'Build Encontrada')}
+              #{result.rank}{' '}
+              <CharacterName
+                characterKey={result.characterKey}
+                gender={gender}
+              />{' '}
+              — {t('bulkBuild.resultReady', 'Build Encontrada')}
             </SqBadge>
             <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
               {t('bulkBuild.resultScore', 'Resultado do Objetivo:')}{' '}
@@ -2404,6 +2422,9 @@ function BulkQueueRowInner({
     return <Skeleton variant="rectangular" width="100%" height={160} />
   }
 
+  const charEle = getCharEle(characterKey)
+  const charRarity = getCharStat(characterKey).rarity
+
   return (
     <TeamCharacterContext.Provider value={teamCharacterContextValue}>
       <CharacterContext.Provider value={characterContextValue}>
@@ -2412,106 +2433,194 @@ function BulkQueueRowInner({
             <OptTargetWrapper>
               <CardThemed
                 sx={{
-                  opacity: item.enabled ? 1 : 0.6,
-                  borderLeft: '4px solid',
+                  opacity: item.enabled ? 1 : 0.55,
+                  borderRadius: 2,
+                  overflow: 'hidden',
+                  border: '2px solid',
+                  borderColor: 'divider',
+                  borderLeft: '6px solid',
                   borderLeftColor: !item.enabled
                     ? 'secondary.main'
                     : hasTarget
                       ? 'success.main'
                       : 'warning.main',
+                  boxShadow: 6,
                 }}
               >
-                <CardContent
-                  sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}
+                {/* Prominent Character Header Banner */}
+                <Box
+                  sx={{
+                    bgcolor: 'contentLight.main',
+                    px: 2,
+                    py: 1.5,
+                    borderBottom: '1px solid',
+                    borderColor: 'divider',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 2,
+                    flexWrap: 'wrap',
+                  }}
                 >
-                  {/* Row Header: Priority #Rank, Reorder, Character, Team Selector, Toggles */}
+                  {/* Large Character Portrait */}
+                  <Box
+                    className={`grad-${charRarity}star`}
+                    sx={{
+                      width: 68,
+                      height: 68,
+                      borderRadius: 1.5,
+                      overflow: 'hidden',
+                      flexShrink: 0,
+                      border: '2px solid',
+                      borderColor: `${charEle}.main`,
+                      boxShadow: 2,
+                    }}
+                  >
+                    <Box
+                      component="img"
+                      src={characterAsset(characterKey, 'icon', gender)}
+                      sx={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        display: 'block',
+                      }}
+                    />
+                  </Box>
+
+                  {/* Character Identity & Controls */}
                   <Box
                     sx={{
+                      flexGrow: 1,
+                      minWidth: 0,
                       display: 'flex',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
+                      flexDirection: 'column',
                       gap: 1,
                     }}
                   >
-                    <SqBadge
-                      color="primary"
-                      sx={{ fontSize: '1rem', px: 1.2, py: 0.4 }}
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: 1,
+                      }}
                     >
-                      #{rank}
-                    </SqBadge>
+                      <SqBadge
+                        color="primary"
+                        sx={{
+                          fontSize: '1.05rem',
+                          fontWeight: 'bold',
+                          px: 1.25,
+                          py: 0.4,
+                        }}
+                      >
+                        #{rank}
+                      </SqBadge>
 
-                    <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                        <IconButton
+                          size="small"
+                          disabled={isFirst}
+                          onClick={onMoveUp}
+                        >
+                          <ArrowUpward fontSize="small" />
+                        </IconButton>
+                        <IconButton
+                          size="small"
+                          disabled={isLast}
+                          onClick={onMoveDown}
+                        >
+                          <ArrowDownward fontSize="small" />
+                        </IconButton>
+                      </Box>
+
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 0.75,
+                          mr: 0.5,
+                        }}
+                      >
+                        <ElementIcon
+                          ele={charEle}
+                          iconProps={{
+                            sx: {
+                              color: `${charEle}.main`,
+                              fontSize: '1.4rem',
+                            },
+                          }}
+                        />
+                        <Typography variant="h5" sx={{ fontWeight: 'bold' }}>
+                          <CharacterName
+                            characterKey={characterKey}
+                            gender={gender}
+                          />
+                        </Typography>
+                      </Box>
+
+                      <Button
+                        size="small"
+                        color={item.enabled ? 'success' : 'secondary'}
+                        startIcon={
+                          item.enabled ? <CheckBox /> : <CheckBoxOutlineBlank />
+                        }
+                        onClick={() => onUpdate({ enabled: !item.enabled })}
+                      >
+                        {item.enabled
+                          ? t('bulkBuild.enabledBtn', 'Ativo')
+                          : t('bulkBuild.disabledBtn', 'Desativado')}
+                      </Button>
+
+                      {teamsWithChar.length > 1 ? (
+                        <FormControl size="small" sx={{ minWidth: 160 }}>
+                          <Select
+                            value={`${teamId}|${teamCharId}`}
+                            onChange={(e) => {
+                              const [newTId, newTcId] =
+                                e.target.value.split('|')
+                              onUpdate({ teamId: newTId, teamCharId: newTcId })
+                            }}
+                            sx={{ fontSize: '0.8rem' }}
+                          >
+                            {teamsWithChar.map((tw) => (
+                              <MenuItem
+                                key={`${tw.teamId}|${tw.teamCharId}`}
+                                value={`${tw.teamId}|${tw.teamCharId}`}
+                              >
+                                {tw.teamName}
+                              </MenuItem>
+                            ))}
+                          </Select>
+                        </FormControl>
+                      ) : (
+                        <SqBadge color="secondary">{team.name}</SqBadge>
+                      )}
+
+                      {!hasTarget && (
+                        <SqBadge color="warning">
+                          {t(
+                            'bulkBuild.missingTargetBadge',
+                            'Selecione um Objetivo'
+                          )}
+                        </SqBadge>
+                      )}
+
                       <IconButton
                         size="small"
-                        disabled={isFirst}
-                        onClick={onMoveUp}
+                        color="error"
+                        onClick={onRemove}
+                        sx={{ ml: 'auto' }}
                       >
-                        <ArrowUpward fontSize="small" />
-                      </IconButton>
-                      <IconButton
-                        size="small"
-                        disabled={isLast}
-                        onClick={onMoveDown}
-                      >
-                        <ArrowDownward fontSize="small" />
+                        <DeleteForever fontSize="small" />
                       </IconButton>
                     </Box>
 
-                    <Button
-                      size="small"
-                      color={item.enabled ? 'success' : 'secondary'}
-                      startIcon={
-                        item.enabled ? <CheckBox /> : <CheckBoxOutlineBlank />
-                      }
-                      onClick={() => onUpdate({ enabled: !item.enabled })}
-                    >
-                      <CharIconSide characterKey={characterKey} />
-                      <Typography sx={{ fontWeight: 'bold', ml: 0.5 }}>
-                        <CharacterName
-                          characterKey={characterKey}
-                          gender={gender}
-                        />
-                      </Typography>
-                    </Button>
-
-                    {teamsWithChar.length > 1 ? (
-                      <FormControl size="small" sx={{ minWidth: 160 }}>
-                        <Select
-                          value={`${teamId}|${teamCharId}`}
-                          onChange={(e) => {
-                            const [newTId, newTcId] = e.target.value.split('|')
-                            onUpdate({ teamId: newTId, teamCharId: newTcId })
-                          }}
-                          sx={{ fontSize: '0.8rem' }}
-                        >
-                          {teamsWithChar.map((tw) => (
-                            <MenuItem
-                              key={`${tw.teamId}|${tw.teamCharId}`}
-                              value={`${tw.teamId}|${tw.teamCharId}`}
-                            >
-                              {tw.teamName}
-                            </MenuItem>
-                          ))}
-                        </Select>
-                      </FormControl>
-                    ) : (
-                      <SqBadge color="secondary">{team.name}</SqBadge>
-                    )}
-
-                    {!hasTarget && (
-                      <SqBadge color="warning">
-                        {t(
-                          'bulkBuild.missingTargetBadge',
-                          'Selecione um Objetivo'
-                        )}
-                      </SqBadge>
-                    )}
-
+                    {/* Quick Action Buttons Row */}
                     <Box
                       sx={{
-                        ml: 'auto',
                         display: 'flex',
-                        gap: 1,
+                        gap: 0.75,
                         flexWrap: 'wrap',
                       }}
                     >
@@ -2583,13 +2692,13 @@ function BulkQueueRowInner({
                       >
                         {t('bulkBuild.autoEquipBtn', 'Auto-Equipar')}
                       </Button>
-
-                      <IconButton size="small" color="error" onClick={onRemove}>
-                        <DeleteForever fontSize="small" />
-                      </IconButton>
                     </Box>
                   </Box>
+                </Box>
 
+                <CardContent
+                  sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}
+                >
                   {/* Row Configuration Grid: Target Selector + Artifact Sets & Effects + Constraints/Weapon/KQMS */}
                   <BulkRowConfigControls
                     characterKey={characterKey}
@@ -2600,6 +2709,7 @@ function BulkQueueRowInner({
                   {/* Result Preview for this Priority Slot */}
                   <BulkResultPreviewSection
                     result={result}
+                    gender={gender}
                     onEquip={
                       result?.status === 'success'
                         ? () => equipBulkResult(database, item, result)
