@@ -747,6 +747,45 @@ async function executeSingleCharacterQueueItem({
   }
 }
 
+function equipBulkResult(
+  database: DatabaseInstance,
+  item: BulkQueueItem,
+  result: BulkBuildResultItem
+): boolean {
+  if (result.status !== 'success') return false
+  const team = database.teams.get(item.teamId)
+  const loadoutDatum =
+    team?.loadoutData.find((ld) => ld?.teamCharId === item.teamCharId) ??
+    ({
+      teamCharId: item.teamCharId,
+      buildType: 'equipped',
+    } as LoadoutDatum)
+
+  if (loadoutDatum.buildType === 'real' && loadoutDatum.buildId) {
+    database.builds.set(loadoutDatum.buildId, {
+      weaponId: result.weaponId,
+      artifactIds: result.artifactIds,
+    })
+  } else {
+    const locKey = charKeyToLocCharKey(result.characterKey)
+    const charObj = database.chars.get(result.characterKey)
+    for (const s of allArtifactSlotKeys) {
+      const aid = result.artifactIds[s]
+      if (aid) {
+        database.arts.set(aid, { location: locKey })
+      } else if (charObj?.equippedArtifacts[s]) {
+        database.arts.set(charObj.equippedArtifacts[s], {
+          location: '',
+        })
+      }
+    }
+    if (result.weaponId) {
+      database.weapons.set(result.weaponId, { location: locKey })
+    }
+  }
+  return true
+}
+
 export function PageBulkBuild() {
   useTitle('Bulk Build')
   const { t } = useTranslation('page_character_optimize')
@@ -1060,6 +1099,31 @@ export function PageBulkBuild() {
       applyKqmArtifactsForTeam(database, tId)
     }
   }, [queue, database])
+
+  const anyAutoEquipEnabled = useMemo(
+    () => queue.some((q) => q.autoEquip),
+    [queue]
+  )
+
+  const handleToggleAllAutoEquip = useCallback(() => {
+    const nextVal = !anyAutoEquipEnabled
+    setQueue(queue.map((item) => ({ ...item, autoEquip: nextVal })))
+  }, [anyAutoEquipEnabled, queue, setQueue])
+
+  const readyResultsCount = useMemo(
+    () =>
+      queue.filter((q) => resultsByQueueId[q.id]?.status === 'success').length,
+    [queue, resultsByQueueId]
+  )
+
+  const handleEquipAllGenerated = useCallback(() => {
+    for (const item of queue) {
+      const res = resultsByQueueId[item.id]
+      if (res?.status === 'success') {
+        equipBulkResult(database, item, res)
+      }
+    }
+  }, [queue, resultsByQueueId, database])
 
   const queueRef = useRef(queue)
   queueRef.current = queue
@@ -1597,6 +1661,36 @@ export function PageBulkBuild() {
                 )}
               </Button>
               <Button
+                color={anyAutoEquipEnabled ? 'warning' : 'info'}
+                startIcon={
+                  anyAutoEquipEnabled ? <CheckBoxOutlineBlank /> : <CheckBox />
+                }
+                disabled={isRunning || !queue.length}
+                onClick={handleToggleAllAutoEquip}
+              >
+                {anyAutoEquipEnabled
+                  ? t(
+                      'bulkBuild.disableAllAutoEquipBtn',
+                      'Desabilitar Auto-Equipar (Todos)'
+                    )
+                  : t(
+                      'bulkBuild.enableAllAutoEquipBtn',
+                      'Habilitar Auto-Equipar (Todos)'
+                    )}
+              </Button>
+              <Button
+                color="success"
+                startIcon={<CheckBox />}
+                disabled={isRunning || !readyResultsCount}
+                onClick={handleEquipAllGenerated}
+              >
+                {t(
+                  'bulkBuild.equipAllGeneratedBtn',
+                  'Equipar Todas as Builds Geradas'
+                )}{' '}
+                ({readyResultsCount})
+              </Button>
+              <Button
                 color="error"
                 startIcon={<DeleteForever />}
                 disabled={isRunning || !queue.length}
@@ -1883,8 +1977,10 @@ const BulkActiveRowProgress = memo(function BulkActiveRowProgress({
 
 const BulkResultPreviewSection = memo(function BulkResultPreviewSection({
   result,
+  onEquip,
 }: {
   result?: BulkBuildResultItem
+  onEquip?: () => void
 }) {
   const { t } = useTranslation('page_character_optimize')
   if (!result) return null
@@ -1898,6 +1994,7 @@ const BulkResultPreviewSection = memo(function BulkResultPreviewSection({
             sx={{
               display: 'flex',
               alignItems: 'center',
+              flexWrap: 'wrap',
               gap: 1,
               mb: 1,
             }}
@@ -1913,6 +2010,17 @@ const BulkResultPreviewSection = memo(function BulkResultPreviewSection({
                 result.targetFixed
               )}
             </Typography>
+            {onEquip && (
+              <Button
+                size="small"
+                color="success"
+                startIcon={<CheckBox />}
+                onClick={onEquip}
+                sx={{ ml: 'auto' }}
+              >
+                {t('bulkBuild.equipSingleBuildBtn', 'Equipar Build')}
+              </Button>
+            )}
           </Box>
           <Grid container spacing={1} columns={{ xs: 2, sm: 3, md: 6 }}>
             <Grid size={1}>
@@ -2490,7 +2598,14 @@ function BulkQueueRowInner({
                   />
 
                   {/* Result Preview for this Priority Slot */}
-                  <BulkResultPreviewSection result={result} />
+                  <BulkResultPreviewSection
+                    result={result}
+                    onEquip={
+                      result?.status === 'success'
+                        ? () => equipBulkResult(database, item, result)
+                        : undefined
+                    }
+                  />
                 </CardContent>
               </CardThemed>
             </OptTargetWrapper>
